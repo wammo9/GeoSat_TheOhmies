@@ -9,22 +9,27 @@ prints each packet it hears as one line of hex:
 
 This script reads those lines from the receiver's USB serial port, checks the
 CRC, decodes the fields, prints one line per packet, and logs every packet to
-results/lora_<date_time>/packets.csv. Gaps in the sequence number are reported
+receiver/results/lora_<date_time>/packets.csv. Gaps in the sequence number are reported
 as lost packets.
+
+Standalone: needs only Python 3.10+ and pyserial (pip install pyserial).
+Run from this folder:
 
     python decode_lora.py --port /dev/tty.usbmodem1101     # live, from the receiver
     python decode_lora.py --hex "D1 01 0C 00 ..."          # decode one packet by hand
     python decode_lora.py --from-file receiver_log.txt     # decode a saved receiver log
 
-Find the receiver's port with: ls /dev/tty.usb*   (it's the Arduino, not the Nucleo)
+Find the receiver's port with: ls /dev/cu.usb*   (it's the Arduino, not the Nucleo)
 """
 import argparse
+import csv
 import re
 import struct
 import sys
+from datetime import datetime
 from pathlib import Path
 
-from common import banner, make_results_dir, write_csv
+RESULTS_ROOT = Path(__file__).resolve().parent / "results"   # receiver/results/
 
 PACKET_TYPE = 0xD1
 PACKET_LEN = 58
@@ -36,6 +41,23 @@ FIELDS = ["seq", "node", "uptime_s", "window_s", "temp_c", "vdda_mv",
           "acc_rms_x_ug", "acc_rms_y_ug", "acc_rms_z_ug", "acc_peak_ug",
           "mag_x_ut", "mag_y_ut", "mag_z_ut", "mag_std_x_nt", "mag_std_y_nt", "mag_std_z_nt",
           "lat", "lon", "fix_type", "sats", "tmp_ok", "mag_ok", "acc_ok", "gps_ok"]
+
+
+def banner(title: str) -> None:
+    print("\n" + "=" * 64 + f"\n  {title}\n" + "=" * 64)
+
+
+def make_results_dir(out: str | None) -> Path:
+    path = Path(out) if out else RESULTS_ROOT / f"lora_{datetime.now():%Y%m%d_%H%M%S}"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def write_csv(path: Path, rows: list[dict], fields: list[str]) -> None:
+    with open(path, "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=fields)
+        w.writeheader()
+        w.writerows(rows)
 
 
 def crc16(data: bytes) -> int:
@@ -150,7 +172,7 @@ def main():
         return
 
     banner("GEOSAT DEMO LORA PACKETS")
-    s = Session(make_results_dir("lora", args.out))
+    s = Session(make_results_dir(args.out))
     try:
         if args.from_file:
             for line in Path(args.from_file).read_text(errors="replace").splitlines():
