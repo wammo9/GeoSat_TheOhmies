@@ -89,15 +89,21 @@ static void setup(void)
     printf("[FAIL] RM3100 not detected at 0x20-0x23! (I2CEN tied to 3V3?)\n");
   }
 
-  /* 4c. ADXL355 on SPI1 (+/-2 g, 125 Hz) */
+  /* 4c. ADXL355 (+/-2 g, 125 Hz); I2C on the shared bus, or SPI1 if ADXL355_LINK_I2C=0 */
+#if !ADXL355_LINK_I2C
   spi_init();
+#endif
   uint8_t partid = 0;
   adxl_ok = adxl355_setup(ADXL355_ODR_125HZ, &partid);
   if (adxl_ok) {
-    printf("[OK] ADXL355 initialized (SPI1, +/-2 g, 125 Hz).\n");
+    printf("[OK] ADXL355 initialized (" ADXL355_LINK_NAME ", +/-2 g, 125 Hz).\n");
   } else {
-    printf("[FAIL] ADXL355 not detected on SPI1 (PARTID read 0x%02X, expect 0xED).\n"
+    printf("[FAIL] ADXL355 not detected on " ADXL355_LINK_NAME " (PARTID read 0x%02X, expect 0xED).\n"
+#if ADXL355_LINK_I2C
+           "       Check SDA/SCL = D4/D5, ASEL low (0x1D), SCLK/VSSIO low, 3V3 + GND.\n", partid);
+#else
            "       Check D13/D12/D11 = SCLK/MISO/MOSI, D10 = CS, 3V3 + GND.\n", partid);
+#endif
   }
 
   /* 5. INA219 */

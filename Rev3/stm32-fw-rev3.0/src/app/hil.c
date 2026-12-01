@@ -111,7 +111,7 @@ static void init_sensors(void)
 
   s_adx = adxl355_setup(ADXL355_ODR_125HZ, &s_adx_partid);
   if (s_adx) {
-    printf("#OK,ADXL355,SPI1,partid=0x%02X\n", s_adx_partid);
+    printf("#OK,ADXL355," ADXL355_LINK_NAME ",partid=0x%02X\n", s_adx_partid);
   } else {
     printf("#FAIL,ADXL355,partid=0x%02X\n", s_adx_partid);
   }
@@ -267,7 +267,7 @@ static void print_info(void)
   if (s_rm) {
     printf(",rm_revid=0x%02X", s_rm_revid);
   }
-  printf(",adx=%s,adx_partid=0x%02X", s_adx ? "spi" : "none", s_adx_partid);
+  printf(",adx=%s,adx_partid=0x%02X", s_adx ? ADXL355_LINK_LC : "none", s_adx_partid);
 #if GPS_LINK_I2C
   print_addr("gps", s_gps_present ? GPS_I2C_ADDR : 0U);
 #else
@@ -505,8 +505,10 @@ int main(void)
   adc_init();
   i2c_init();
   printf("#I2C,SDA=PB7(D4),SCL=PB6(D5),400kHz\n");
+#if !ADXL355_LINK_I2C
   spi_init();
   printf("#SPI,SCK=PB3(D13),MISO=PB4(D12),MOSI=PB5(D11),CS=PA11(D10),4MHz\n");
+#endif
   init_sensors();
   print_info();
   printf("#READY\n");

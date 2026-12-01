@@ -58,6 +58,14 @@
 #define I2C_SDA_PIN     LL_GPIO_PIN_7
 #define I2C_AF          LL_GPIO_AF_4
 
+/* I2C3 second bus (not used by the current images; reserved for the GPS): SCL = PA7 (A6),
+ * SDA = PB4 (D12), AF4. PB4 is also SPI1 MISO / ADXL355, so don't use both. */
+#define I2C3_SCL_PORT   GPIOA
+#define I2C3_SCL_PIN    LL_GPIO_PIN_7
+#define I2C3_SDA_PORT   GPIOB
+#define I2C3_SDA_PIN    LL_GPIO_PIN_4
+#define I2C3_AF         LL_GPIO_AF_4
+
 /* SPI1 -> ADXL355 (EVAL-ADXL355-PMDZ). PB3 is also the Nucleo's LD3 LED, so the
  * LED flickers with SCK; the firmware images that use SPI don't drive the LED. */
 #define SENS_SPI        SPI1
@@ -89,6 +97,22 @@
 #define GPS_LINK_I2C    1
 #endif
 #define GPS_I2C_ADDR    0x42U   /* u-blox default */
+
+/* ADXL355 transport: 1 = I2C on the shared sensor bus (Rev 3 default), 0 = SPI1 above.
+ * Set from CMake: -DADXL355_LINK_I2C=OFF switches back to SPI.
+ * I2C address: 0x1D when the PMOD MISO/ASEL pin (PMOD pin 3) is low, 0x53 when high. */
+#ifndef ADXL355_LINK_I2C
+#define ADXL355_LINK_I2C 1
+#endif
+#define ADXL355_I2C_ADDR 0x1DU
+#define ADXL355_I2C_ADDR_ALT 0x53U   /* ASEL high; the driver tries 0x1D first, then this */
+#if ADXL355_LINK_I2C
+#define ADXL355_LINK_NAME "I2C1"
+#define ADXL355_LINK_LC   "i2c"
+#else
+#define ADXL355_LINK_NAME "SPI1"
+#define ADXL355_LINK_LC   "spi"
+#endif
 
 /* I2C addresses (7-bit) */
 #define TMP117_ADDR     0x48U   /* Adafruit 4821 default (ADD0 -> GND) */

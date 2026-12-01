@@ -39,6 +39,41 @@
       "problemMatcher": []
     },
     {
+      "label": "Flash power_rm3100",
+      "type": "shell",
+      "command": "openocd -f interface/stlink.cfg -f target/stm32l4x.cfg -c \"program build/debug/power_rm3100.elf verify reset exit\"",
+      "dependsOn": "Build (debug)",
+      "problemMatcher": []
+    },
+    {
+      "label": "Flash power_adxl355",
+      "type": "shell",
+      "command": "openocd -f interface/stlink.cfg -f target/stm32l4x.cfg -c \"program build/debug/power_adxl355.elf verify reset exit\"",
+      "dependsOn": "Build (debug)",
+      "problemMatcher": []
+    },
+    {
+      "label": "Flash power_samm10q",
+      "type": "shell",
+      "command": "openocd -f interface/stlink.cfg -f target/stm32l4x.cfg -c \"program build/debug/power_samm10q.elf verify reset exit\"",
+      "dependsOn": "Build (debug)",
+      "problemMatcher": []
+    },
+    {
+      "label": "Flash accel_compare",
+      "type": "shell",
+      "command": "openocd -f interface/stlink.cfg -f target/stm32l4x.cfg -c \"program build/debug/accel_compare.elf verify reset exit\"",
+      "dependsOn": "Build (debug)",
+      "problemMatcher": []
+    },
+    {
+      "label": "Flash accel_compare_log",
+      "type": "shell",
+      "command": "openocd -f interface/stlink.cfg -f target/stm32l4x.cfg -c \"program build/debug/accel_compare_log.elf verify reset exit\"",
+      "dependsOn": "Build (debug)",
+      "problemMatcher": []
+    },
+    {
       "label": "Clean",
       "type": "shell",
       "command": "rm -rf build",

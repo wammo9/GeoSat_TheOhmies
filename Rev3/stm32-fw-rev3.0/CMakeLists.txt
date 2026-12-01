@@ -26,8 +26,17 @@ else()
   set(GPS_LINK_I2C_VAL 0)
 endif()
 
+# ADXL355 transport: ON = I2C on the shared sensor bus (default), OFF = SPI1
+option(ADXL355_LINK_I2C "Read the ADXL355 over I2C instead of SPI1" ON)
+if(ADXL355_LINK_I2C)
+  set(ADXL355_LINK_I2C_VAL 1)
+else()
+  set(ADXL355_LINK_I2C_VAL 0)
+endif()
+
 add_library(fw_config INTERFACE)
-target_compile_definitions(fw_config INTERFACE ${MCU_DEVICE} GPS_LINK_I2C=${GPS_LINK_I2C_VAL})
+target_compile_definitions(fw_config INTERFACE ${MCU_DEVICE} GPS_LINK_I2C=${GPS_LINK_I2C_VAL}
+  ADXL355_LINK_I2C=${ADXL355_LINK_I2C_VAL})
 target_include_directories(fw_config INTERFACE
   ${cmsis_core_SOURCE_DIR}/Include
   ${cmsis_device_l4_SOURCE_DIR}/Include
@@ -116,3 +125,20 @@ target_link_libraries(geosat_hil PRIVATE platform peripherals thirdparty)
 # Power measurement (src/app/power/): one image per sensor under test
 add_firmware(power_tmp117 src/app/power/power_tmp117.c)
 target_link_libraries(power_tmp117 PRIVATE platform peripherals thirdparty)
+
+add_firmware(power_rm3100 src/app/power/power_rm3100.c)
+target_link_libraries(power_rm3100 PRIVATE platform peripherals thirdparty)
+
+add_firmware(power_adxl355 src/app/power/power_adxl355.c)
+target_link_libraries(power_adxl355 PRIVATE platform peripherals thirdparty)
+
+add_firmware(power_samm10q src/app/power/power_samm10q.c)
+target_link_libraries(power_samm10q PRIVATE platform peripherals thirdparty)
+
+# Compare two ADXL355s at once: EVAL board on SPI vs Rev3 PCB on I2C
+add_firmware(accel_compare src/app/compare/accel_compare.c)
+target_link_libraries(accel_compare PRIVATE platform peripherals thirdparty)
+
+# Streams both ADXL355s as raw counts for src/app/compare/compare_accel.py
+add_firmware(accel_compare_log src/app/compare/accel_compare_log.c)
+target_link_libraries(accel_compare_log PRIVATE platform peripherals thirdparty)

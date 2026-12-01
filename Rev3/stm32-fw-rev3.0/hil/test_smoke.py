@@ -63,10 +63,10 @@ def main():
                   f"found {', '.join(ina) or 'none'}" + ("" if len(ina) == args.ina else
                   " (two breakouts both default to 0x40: bridge A0 on one)"))
 
-    rep.check("ADXL355 on SPI", dev.info.get("adx") == "spi",
-              "PARTID 0xED" if dev.info.get("adx") == "spi" else
+    rep.check("ADXL355 present", dev.info.get("adx", "none") != "none",
+              f"PARTID 0xED over {dev.info.get('adx')}" if dev.info.get("adx", "none") != "none" else
               f"PARTID read {dev.info.get('adx_partid', '?')}, expect 0xED "
-              "(check D13/D12/D11/D10 wiring and 3V3)")
+              "(I2C build: SDA/SCL D4/D5, ASEL low, SCLK/VSSIO low; SPI build: D13/D12/D11/D10; both: 3V3)")
     kinds = {k: None for k in ("IMU", "ADX", "MAG", "RMG", "TMP", "PWR", "GPS") if dev.has(k)}
     print(f"\nStreaming {', '.join(kinds)} for {args.seconds:.0f}s ...")
     data = dev.stream(kinds, args.seconds)

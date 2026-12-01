@@ -6,6 +6,9 @@ current sensor. One file per sensor under test.
 | File | Measures | CMake target |
 |---|---|---|
 | `power_tmp117.c` | TMP117 temperature sensor (INA219 at 0x40, TMP117 at 0x48) | `power_tmp117` |
+| `power_rm3100.c` | RM3100 magnetometer (INA219 at 0x40, RM3100 at 0x20), also prints total field | `power_rm3100` |
+| `power_adxl355.c` | ADXL355 accelerometer board (INA219 at 0x40, ADXL355 at 0x1D over I2C); includes the board's R1 / LED loads | `power_adxl355` |
+| `power_samm10q.c` | u-blox SAM-M10Q GPS (0x42, on I2C1 or its own I2C3 bus; auto-detected); also prints satellites used | `power_samm10q` |
 
 ## Wiring (TMP117 test)
 
@@ -34,15 +37,15 @@ openocd -f interface/stlink.cfg -f target/stm32l4x.cfg \
 screen /dev/tty.usbmodem* 115200
 ```
 
-(`screen`: quit with Ctrl-A then K, then y.) Output, about twice a second:
+(`screen`: quit with Ctrl-A then K, then y.) Output, once every 500 ms (one TMP117 conversion cycle):
 
 ```
-t=2012 ms  Vbus=3.296 V  shunt=120.0 uV  I=1200.0 uA  P=3955.2 uW  T=23.141 C  (n=128)
+t=2012 ms  Vbus=3.296 V  shunt=120.0 uV  I=1200.0 uA  P=3955.2 uW  T=23.141 C  (n=300)
 ```
 
 ## Caveat: INA219 resolution
 
 With the 0.1 ohm shunt the INA219 resolves 10 uV = 100 uA per count. The TMP117
 draws ~3.5 uA standby to ~135 uA converting, so the INA219 reading is
-approximate (the code averages 128 samples to help). Use the external meter
+approximate (each line averages every INA219 sample taken in a 500 ms window, i.e. one TMP117 cycle, `n` is the sample count). Use the external meter
 as the real measurement and the INA219 as a cross-check / time log.

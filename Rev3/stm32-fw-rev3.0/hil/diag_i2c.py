@@ -60,8 +60,9 @@ def main():
         if l.startswith("#FAIL,ADXL355"):
             adx_fail = l
     if adx_fail:
-        print("  ADXL355 is on SPI, not I2C: check PMOD pin 1 CS -> D10, 2 MOSI -> D11,")
-        print("  3 MISO -> D12, 4 SCLK -> D13, 5/11 GND, 6/12 3V3. partid=0x00 or 0xFF = no answer.")
+        print("  ADXL355 (I2C build): PMOD 1 SCL -> D5, 2 SDA -> D4, 3 ASEL -> GND (0x1D),")
+        print("  4 SCLK/VSSIO -> GND, 5/11 GND, 6/12 3V3. (SPI build: CS D10, MOSI D11, MISO D12, SCLK D13.)")
+        print("  partid=0x00 or 0xFF = no answer.")
 
     found = dev.scan()
     print("\nI2C scan:")

@@ -33,8 +33,7 @@
 #include "tmp117.h"
 #include <stdio.h>
 
-#define AVG_SAMPLES   128
-#define SAMPLE_GAP_MS 1
+#define WINDOW_MS     500    /* one averaging window = one TMP117 cycle = one printed line */
 #define SHUNT_OHMS    0.1f   /* Adafruit INA219 breakout; change for a custom shunt */
 
 int main(void)
@@ -55,13 +54,16 @@ int main(void)
   }
   printf("\n");
 
-  if (!ina219_setup(INA219_ADDR)) {
-    printf("[FAIL] INA219 not detected at 0x%02X. Check SDA/SCL/GND and its VCC.\n",
+  /* Without an INA219 (meter-only measurement) keep going: the TMP117 still runs,
+   * and the lines just show its temperature while you read the meter. */
+  bool ina_ok = ina219_setup(INA219_ADDR);
+  if (ina_ok) {
+    printf("[OK] INA219 (0x%02X), 32 V range, %.2f ohm shunt, %d ms average per line.\n\n",
+           INA219_ADDR, (double)SHUNT_OHMS, WINDOW_MS);
+  } else {
+    printf("[WARN] INA219 not detected at 0x%02X: meter-only mode (no current is measured here).\n\n",
            INA219_ADDR);
-    while (1) { delay_ms(1000); }
   }
-  printf("[OK] INA219 (0x%02X), 32 V range, %.2f ohm shunt, %d-sample average.\n\n",
-         INA219_ADDR, (double)SHUNT_OHMS, AVG_SAMPLES);
 
   if (tmp117_setup(TMP117_ADDR)) {
     printf("[OK] TMP117 running (0x%02X), continuous, 500 ms cycle.\n\n", TMP117_ADDR);
@@ -70,18 +72,38 @@ int main(void)
            TMP117_ADDR);
   }
 
+  /* Windows are scheduled against a fixed deadline, so the print time at the end
+   * of one line comes out of the next window instead of stretching the period. */
+  uint32_t deadline = millis() + WINDOW_MS;
+
   while (1) {
     float sum_bus = 0.0f, sum_shunt = 0.0f;
     int n = 0;
 
-    for (int i = 0; i < AVG_SAMPLES; i++) {
+    while ((int32_t)(millis() - deadline) < 0) {
+      if (!ina_ok) {
+        delay_ms(1);
+        continue;
+      }
       float bus_v, shunt_mv, cur_ma, pwr_mw;
       if (ina219_read_at(INA219_ADDR, &bus_v, &shunt_mv, &cur_ma, &pwr_mw)) {
         sum_bus += bus_v;
         sum_shunt += shunt_mv;
         n++;
       }
-      delay_ms(SAMPLE_GAP_MS);
+    }
+
+    deadline += WINDOW_MS;
+
+    if (!ina_ok) {
+      int16_t r;
+      if (tmp117_read_raw(&r)) {
+        printf("t=%lu ms  (meter-only)  T=%.3f C\n", (unsigned long)millis(),
+               (double)tmp117_raw_to_c(r));
+      } else {
+        printf("t=%lu ms  (meter-only)  TMP117 read error\n", (unsigned long)millis());
+      }
+      continue;
     }
 
     if (n == 0) {
