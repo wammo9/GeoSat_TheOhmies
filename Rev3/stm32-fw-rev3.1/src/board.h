@@ -80,7 +80,7 @@
  * I2C wiring: CS/SCL (pin 1) -> SCL D5, MOSI/SDA (pin 3) -> SDA D4, SCLK/VSSIO (pin 2) -> GND
  * (selects I2C), MISO/ASEL (pin 4) -> GND for 0x1D or 3V3 for 0x53. Both addresses are probed. */
 #ifndef ADXL355_BUS_I2C
-#define ADXL355_BUS_I2C 1
+#define ADXL355_BUS_I2C 0
 #endif
 #define ADXL355_I2C_ADDR_A 0x1DU   /* ASEL = GND */
 #define ADXL355_I2C_ADDR_B 0x53U   /* ASEL = VDDIO */

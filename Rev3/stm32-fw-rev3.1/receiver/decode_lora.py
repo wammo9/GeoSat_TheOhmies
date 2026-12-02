@@ -99,8 +99,8 @@ def summary(d: dict) -> str:
     s += f"T={d['temp_c']:.2f}C " if d["tmp_ok"] and d["temp_c"] is not None else "T=-- "
     s += f"V={d['vdda_mv']}mV "
     if d["acc_ok"]:
-        s += (f"acc rms {d['acc_rms_x_ug']}/{d['acc_rms_y_ug']}/{d['acc_rms_z_ug']}ug "
-              f"peak {d['acc_peak_ug']}ug ")
+        # mean only on screen; rms and peak are still logged in packets.csv
+        s += f"acc X={d['acc_mean_x_g']:.4f} Y={d['acc_mean_y_g']:.4f} Z={d['acc_mean_z_g']:.4f} g "
     if d["mag_ok"]:
         s += (f"B {d['mag_x_ut']:.2f},{d['mag_y_ut']:.2f},{d['mag_z_ut']:.2f}uT "
               f"(std {d['mag_std_x_nt']:.0f}/{d['mag_std_y_nt']:.0f}/{d['mag_std_z_nt']:.0f}nT) ")
@@ -122,6 +122,32 @@ def hex_from_line(line: str) -> bytes | None:
 class Session:
     def __init__(self, out: Path | None):
         self.rows, self.last_seq, self.last_uptime, self.lost, self.bad, self.out = [], None, 0, 0, 0, out
+        self.buf = bytearray()   # bytes waiting to form a packet
+        self.junk = 0            # bytes thrown away (noise, broken packets)
+
+    def feed(self, chunk: bytes) -> None:
+        """Add bytes from one PKT line. The receiver can split a packet over several
+        lines (e.g. 1 B + 21 B + 36 B), so glue the pieces together and pull out every
+        58-byte run that starts with the type byte and passes the CRC."""
+        self.buf += chunk
+        while True:
+            start = self.buf.find(PACKET_TYPE)
+            if start < 0:
+                self.junk += len(self.buf)
+                self.buf.clear()
+                return
+            if start:
+                self.junk += start
+                del self.buf[:start]
+            if len(self.buf) < PACKET_LEN:
+                return                                    # wait for the rest
+            cand = bytes(self.buf[:PACKET_LEN])
+            if crc16(cand[:-2]) == struct.unpack_from("<H", cand, PACKET_LEN - 2)[0]:
+                del self.buf[:PACKET_LEN]
+                self.handle(cand)
+            else:
+                self.junk += 1                            # not a real start: skip one byte
+                del self.buf[:1]
 
     def handle(self, raw: bytes) -> None:
         try:
@@ -133,6 +159,9 @@ class Session:
         if self.last_seq is not None:
             if d["uptime_s"] < self.last_uptime:          # node rebooted: seq starts over
                 print(f"  ! node restarted (uptime {self.last_uptime}s -> {d['uptime_s']}s)")
+            elif d["seq"] == self.last_seq:
+                print(f"  ! duplicate of #{d['seq']}, ignored")
+                return
             else:
                 gap = (d["seq"] - self.last_seq - 1) % 65536
                 if gap:
@@ -146,7 +175,7 @@ class Session:
 
     def report(self) -> None:
         total = len(self.rows) + self.lost
-        print(f"\n{len(self.rows)} packets decoded, {self.lost} lost, {self.bad} bad"
+        print(f"\n{len(self.rows)} packets decoded, {self.lost} lost, {self.junk + len(self.buf)} junk bytes"
               + (f"  ({100 * len(self.rows) / total:.0f}% delivered)" if total else ""))
         if self.out and self.rows:
             print(f"CSV: {self.out / 'packets.csv'}")
@@ -178,7 +207,7 @@ def main():
             for line in Path(args.from_file).read_text(errors="replace").splitlines():
                 raw = hex_from_line(line)
                 if raw is not None:
-                    s.handle(raw)
+                    s.feed(raw)
         else:
             import serial
             print(f"Listening on {args.port} @ {args.baud}. Ctrl-C to stop.\n")
@@ -187,7 +216,7 @@ def main():
                     line = port.readline().decode(errors="replace")
                     raw = hex_from_line(line) if line.startswith("PKT") else None
                     if raw is not None:
-                        s.handle(raw)
+                        s.feed(raw)
                     elif line.strip():
                         print(f"  (receiver) {line.strip()}")
     except KeyboardInterrupt:
